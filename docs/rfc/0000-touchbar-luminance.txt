@@ -1,0 +1,144 @@
+DRAFT - not sent. Fill in every [TODO] before sending. Send as plain
+text (git send-email or b4 send --no-sign of a cover-only series, or a
+mail client in plain-text mode), wrapped at 72 columns. Re-run
+scripts/get_maintainer.pl on drivers/hid/hid-appletb-bl.c right before
+sending; the list below was taken from MAINTAINERS in v7.3.
+
+To: Jiri Kosina <jikos@kernel.org>,
+    Benjamin Tissoires <bentiss@kernel.org>
+Cc: linux-input@vger.kernel.org,
+    Aditya Garg <gargaditya08@live.com>,
+    Kerem Karabay <kekrby@gmail.com>,
+    Lee Jones <lee@kernel.org>,
+    Daniel Thompson <danielt@kernel.org>,
+    Jingoo Han <jingoohan1@gmail.com>,
+    Hans de Goede <hansg@kernel.org>,
+    dri-devel@lists.freedesktop.org,
+    linux-kernel@vger.kernel.org
+Subject: [RFC] HID: hid-appletb-bl: absolute luminance and automatic mode
+
+Hi,
+
+hid-appletb-bl exposes the Touch Bar backlight of T2 MacBook Pros as a
+backlight class device with three levels: 0 off, 1 dim, 2 on. Before
+writing a patch, I would like to agree on the user-visible interface for
+the rest of what the hardware can do, because it changes the meaning of
+an existing sysfs file.
+
+What the hardware does
+----------------------
+
+Interface 0 of USB 05ac:8102 (application collection 0xff12:0x0001) has
+five vendor feature reports. The driver uses only report 1:
+
+  report 1  display state: 0x20 = 1 (apply), 0x21 = 1 on, 3 dim, 4 off
+  report 3  0x10 = 2 (set), 0x11 = luminance, 0..2000000 logical,
+            0..2000 physical
+  report 4  0x41 = mode, 1 manual, 2 automatic (ambient light sensor);
+            0x42/0x43 = minimum/maximum luminance; plus fields that look
+            like an ambient-light-to-luminance curve (all zero here)
+
+The descriptor declares no unit for 0x11. I read it as millinits: the
+keyboard backlight on interface 1 of the same device uses the same
+1000:1 logical/physical ratio and declares cd/m^2 with exponent -3, and
+writes from macOS behave the same way. On a MacBookPro16,2 the range is
+11899..357099 (about 12..357 nits).
+
+The firmware defaults to automatic mode. Indoors it picks about 25-32
+nits, and report 1 only scales that: "on" is 100% of it and "dim" 10%.
+So today Linux cannot make the Touch Bar brighter than the light sensor
+allows, and the bar is noticeably dimmer than under macOS. Switching to
+manual mode (report 4), writing a luminance (report 3) and turning the
+display on (report 1) gives the full range. Tested on Linux with the
+kernel driver detached.
+
+The T2 keeps the mode and the luminance across reboots and across
+macOS/Linux. [TODO: whether macOS resets either at boot or login.]
+[TODO: whether they survive system suspend and a full power-off.]
+
+Below about [TODO] millinits the bar visibly flickers, so the usable
+minimum is above the minimum in report 4. [TODO: linear or not.]
+
+Proposal
+--------
+
+1. brightness/max_brightness become a luminance scale when reports 3
+   and 4 are present. 0 stays "off" (see the compatibility question
+   below). 1..max_brightness map onto [usable minimum, report 4
+   maximum]. Two candidates for max_brightness:
+
+     a) 255, mapped linearly. This matches the Apple Silicon Touch Bar
+        (panel-summit, max-brightness = <255> in the j293/j493 device
+        trees), so userspace can treat both the same.
+     b) The luminance itself, in millinits, minus the usable minimum.
+
+   I lean towards (a). scale stays "unknown" unless the luminance turns
+   out to be linear in perceived brightness terms.
+
+2. Writing a non-zero brightness switches the firmware to manual mode
+   and writes report 3, then report 1 "on". The driver never changes
+   the mode on its own, in particular not at probe, because the setting
+   is persistent and also affects macOS.
+
+3. A new attribute on the HID device, documented in
+   Documentation/ABI/testing/sysfs-driver-hid-appletb-bl, following
+   hid-appletb-kbd's "mode":
+
+     /sys/bus/hid/drivers/hid-appletb-bl/<dev>/auto_brightness
+
+   0 = manual, 1 = automatic. Reading it reads report 4. Writing 1
+   returns the luminance choice to the firmware. (Dell's keyboard
+   backlight uses "als_enabled" for the same idea; I am happy to use
+   that name instead.)
+
+4. Report 4 is always read from the device and written back with only
+   the mode byte changed, so the calibration and curve fields are never
+   overwritten.
+
+5. If reports 3 and 4 are missing or malformed, the driver keeps
+   today's 3-level behaviour exactly.
+
+Off, dim and suspend keep working as now: bl_power and the backlight
+core's suspend handling still send report 1 "off", and the module
+parameter "brightness" keeps its current 0/1/2 meaning.
+
+Questions
+---------
+
+1. Compatibility of 0 = off. Hans, your guidance for new backlight
+   drivers is that 0 is the minimum usable brightness and off is
+   bl_power [1]. This driver already shipped 0 = off (v6.15), and the
+   main userspace consumer, tiny-dfr, writes 0 to turn the bar off when
+   idle and 1 to dim it. With a wider scale, 1 would still be the
+   dimmest usable level, but making 0 a visible level would leave the
+   bar lit when tiny-dfr means to turn it off. I would keep 0 = off for
+   this device. Is that acceptable, or would you rather see 0 become
+   the minimum with a coordinated tiny-dfr change?
+
+2. Changing max_brightness from 2 to 255 changes what an existing
+   value means (2 goes from "full" to "almost minimum"). tiny-dfr only
+   uses max_brightness as a clamp and computes 0..255 values already,
+   so it benefits. Scripts writing 2 would not. Is this acceptable for
+   a three-level interface that could not express the hardware, or
+   should the new scale be opt-in (module parameter) for a release?
+
+3. Is an attribute on the HID device the right home for the automatic
+   mode, or would you prefer it on the backlight class device?
+
+4. Alternative considered: keep the driver as is and start it with
+   HID_CONNECT_DRIVER | HID_CONNECT_HIDRAW, leaving reports 3 and 4 to
+   userspace. I did not choose this because nothing would stop
+   userspace from also writing report 1 behind the driver's back
+   (cached level, autopm reference, suspend/resume restore). Would you
+   prefer it anyway?
+
+Protocol notes, the decoded descriptor and test details:
+https://github.com/Fardinak/hid-appletb-bl/blob/main/docs/touchbar-backlight.md
+
+I will follow up with a patch once the interface is settled.
+
+[1] https://lore.kernel.org/all/ (TODO: lore link for the message
+    quoted at https://lkml.iu.edu/hypermail/linux/kernel/2307.1/05235.html)
+
+Thanks,
+Fardin
