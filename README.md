@@ -8,7 +8,9 @@ supports an absolute luminance in millinits and an automatic (ambient light)
 mode, which this fork aims to expose through the backlight class so that
 `brightnessctl`, desktop brightness keys and Touch Bar daemons get the full
 range. See [docs/touchbar-backlight.md](docs/touchbar-backlight.md) for the
-reverse-engineered protocol.
+reverse-engineered protocol, and
+[docs/driver-design-notes.md](docs/driver-design-notes.md) for review notes on
+the current driver, its upstream history and userspace expectations.
 
 ## Base
 
@@ -39,7 +41,7 @@ sudo dkms add .
 sudo dkms install hid-appletb-bl/0.1.0
 ```
 
-Stop the Touch Bar daemon (tiny-dfr / qdfr) before reloading the module: its
+Stop the Touch Bar daemon (tiny-dfr) before reloading the module: its upstream
 systemd unit is bound to the backlight device.
 
 ## License
