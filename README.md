@@ -17,6 +17,10 @@ unmodified, so `git diff <first commit>` is the driver patch. Mainline differs
 from v7.3 by one tree-wide change (`devm_kzalloc` → `devm_kzalloc_obj`, commit
 4dd10fbbeb9c); rebase onto hid.git before submitting.
 
+`hid-ids.h` is `drivers/hid/hid-ids.h` from v7.3, also unmodified. It is private
+to `drivers/hid/` and not shipped in kernel header packages, so it is vendored
+only to make the out-of-tree build work. It is not part of the patch.
+
 Upstream: HID subsystem, `linux-input@vger.kernel.org`,
 `git://git.kernel.org/pub/scm/linux/kernel/git/hid/hid.git`. Patches are sent by
 email (`git format-patch` / `b4`), not GitHub pull requests.
