@@ -7,7 +7,7 @@ sending; the list below was taken from MAINTAINERS in v7.3.
 To: Jiri Kosina <jikos@kernel.org>,
     Benjamin Tissoires <bentiss@kernel.org>
 Cc: linux-input@vger.kernel.org,
-    Aditya Garg <gargaditya08@live.com>,
+    Aditya Garg <aditya.garg@linux.dev>,
     Kerem Karabay <kekrby@gmail.com>,
     Lee Jones <lee@kernel.org>,
     Daniel Thompson <danielt@kernel.org>,
