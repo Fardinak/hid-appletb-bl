@@ -1,0 +1,15 @@
+[package]
+name = "touchbar-bl-probe"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Reads and writes the feature reports of the T2 Touch Bar backlight"
+publish = false
+
+[dependencies]
+anyhow = "1"
+drm = "0.14"
+libc = "0.2"
+
+# Not part of any enclosing workspace.
+[workspace]

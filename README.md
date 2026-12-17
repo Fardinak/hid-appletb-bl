@@ -44,6 +44,12 @@ sudo dkms install hid-appletb-bl/0.1.0
 Stop the Touch Bar daemon (tiny-dfr) before reloading the module: its upstream
 systemd unit is bound to the backlight device.
 
+## Tools
+
+[tools/touchbar-bl-probe](tools/touchbar-bl-probe) reads and writes the
+backlight's feature reports from userspace, for experiments.
+
 ## License
 
 GPL-2.0, as the upstream driver (see the SPDX header in the source).
+`tools/touchbar-bl-probe` is MIT.

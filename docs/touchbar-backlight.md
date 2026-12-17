@@ -274,6 +274,9 @@ its keyboard interface). The companion driver `hid-appletb-kbd` uses
 
 ## Notes for experiments
 
+[tools/touchbar-bl-probe](../tools/touchbar-bl-probe) does the detaching and the
+raw report reads and writes described here.
+
 - **Stop the Touch Bar daemon** (tiny-dfr) before detaching or reloading the
   driver. Upstream tiny-dfr's unit has
   `BindsTo=dev-tiny_dfr_backlight.device`, a systemd alias its udev rules give
